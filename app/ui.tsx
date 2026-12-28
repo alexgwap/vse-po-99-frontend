@@ -45,7 +45,10 @@ export function useRead<T>(url: string, refresh = 0, interval = 0) {
     data: value?.data,
     feedback: !url ? null : value?.err ? (
       <p role="alert">
-        {value.err} <button onClick={() => retry(n + 1)}>Повторить</button>
+        {value.err}{" "}
+        <button type="button" onClick={() => retry(n + 1)}>
+          Повторить
+        </button>
       </p>
     ) : !value ? (
       <p role="status">Загрузка…</p>

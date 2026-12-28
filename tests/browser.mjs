@@ -17,7 +17,7 @@ const sample = {
   number: 108,
   method: "pickup",
   version: 1,
-  actions: ["claim"],
+  actions: ["claim", "edit"],
   created: new Date().toISOString(),
   name: "Александра Константинопольская",
   phone: "+79000000000",
@@ -26,9 +26,11 @@ const sample = {
   attempts: 0,
   source: "site",
 };
-let conflicts = 0;
+let conflicts = 0,
+  edits = 0;
 await context.route("**/api/v1/**", async (route) => {
-  const path = new URL(route.request().url()).pathname.slice(7);
+  const url = new URL(route.request().url());
+  const path = url.pathname.slice(7);
   const send = (json, status = 200) => route.fulfill({ json, status });
   if (path === "/users/me")
     return role
@@ -36,7 +38,15 @@ await context.route("**/api/v1/**", async (route) => {
       : send({ detail: "unauthorized" }, 401);
   if (path === "/home")
     return send({
-      conditions: { payments: ["cash"], tariffs: {} },
+      conditions: {
+        payments: ["cash"],
+        tariffs: {},
+        pickup: true,
+        pickup_minimum: "0.00",
+        horizon: 0,
+        hours: Array(7).fill(null),
+        exceptions: {},
+      },
       content: [],
     });
   if (path === "/me/preferences") {
@@ -45,6 +55,29 @@ await context.route("**/api/v1/**", async (route) => {
     return send(pref);
   }
   if (path === "/staff/counts") return send({ new: queue.length });
+  if (path === "/staff/orders/ticket1")
+    return send({
+      ...queue[0],
+      items: [{ product: "roll", quantity: 1, name: "Банзай", parts: [] }],
+    });
+  if (path === "/staff/orders/ticket1/edit") {
+    edits++;
+    return send({});
+  }
+  if (path === "/staff/products") {
+    const items =
+      url.searchParams.get("q") === "сет"
+        ? [
+            {
+              id: "set",
+              name: "Сет «Темпурный»",
+              price: "1099.00",
+              is_active: true,
+            },
+          ]
+        : [];
+    return send({ items, total: items.length });
+  }
   if (path.startsWith("/staff/queues/"))
     return send({
       items: queue,
@@ -168,6 +201,32 @@ try {
   await a.getByText(/Заказ изменён/).waitFor();
   await a.getByText(/Попыток 1/).waitFor();
   assert.equal(conflicts, 1);
+  await click(a, "Изменить");
+  const editor = a.getByRole("dialog", { name: "Изменить" });
+  await editor.waitFor();
+  const search = editor.getByRole("searchbox", { name: "Найти блюдо" });
+  await search.fill("неизвестное блюдо");
+  await editor.getByText("Блюда не найдены").waitFor();
+  await search.fill("сет");
+  const dish = editor.getByRole("button", { name: /Сет «Темпурный»/ });
+  await dish.click();
+  await editor.getByText("В заказе").waitFor();
+  assert.equal(await dish.isDisabled(), true);
+  assert.equal(
+    await editor.getByRole("spinbutton", { name: "Количество" }).count(),
+    2,
+  );
+  await editor.getByLabel("Причина").fill("Тест поиска");
+  await editor.getByLabel("Согласовано с покупателем").check();
+  await search.evaluate((input) => {
+    input.form.addEventListener("submit", () => {
+      input.dataset.submitted = "true";
+    });
+  });
+  await search.press("Enter");
+  assert.equal(await search.getAttribute("data-submitted"), null);
+  assert.equal(edits, 0);
+  await editor.getByRole("button", { name: "Закрыть" }).click();
   const before = await notes(a);
   await a.evaluate(() => window.bus.onerror());
   await a.waitForTimeout(400);
@@ -194,7 +253,7 @@ try {
   assert.equal(await b.getByText("Регистрация").count(), 0);
   assert.equal(await b.evaluate(() => window.opened - window.closedStreams), 0);
   console.log(
-    "SSE, PCM, дедупликация, две вкладки, конфликт, обрыв, тишина, отзыв прав и сессии проверены",
+    "SSE, PCM, дедупликация, две вкладки, конфликт, поиск блюд, обрыв, тишина, отзыв прав и сессии проверены",
   );
 } finally {
   await browser.close();

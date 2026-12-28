@@ -124,11 +124,12 @@ export function Checkout({
   const addr = useRead<S["AddressResponse"][]>(
     profile && !staff ? "/addresses" : "",
   );
+  const query = q.trim();
   const menu = useRead<S["StaffPageResponse"]>(
     staff
       ? "/staff/products?limit=100&offset=" +
           offset +
-          (q.trim() ? "&q=" + encodeURIComponent(q.trim()) : "")
+          (query ? "&q=" + encodeURIComponent(query) : "")
       : "",
   );
   const delivery = mode === "delivery",
@@ -136,6 +137,15 @@ export function Checkout({
   const pending = useRef<{ key: string; body: S["CreateOrderRequest"] }>(null);
   const [lost, lock] = useState(false),
     [sent, finish] = useState(false);
+  function addDish(dish: S["StaffPageResponse"]["items"][number]) {
+    if (!dish.is_active) return;
+    change((current) =>
+      current.some((item) => item.id === dish.id)
+        ? current
+        : [...current, { id: dish.id, name: dish.name, quantity: 1 }],
+    );
+    show(undefined);
+  }
   async function send() {
     const p = pending.current!;
     try {
@@ -238,34 +248,73 @@ export function Checkout({
             <label>
               Найти блюдо
               <input
+                type="search"
                 value={q}
                 onChange={(e) => {
                   page(0);
                   search(e.target.value);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                    e.preventDefault();
+                }}
               />
             </label>
             {menu.feedback}
-            <Choice
-              aria-label="Добавить блюдо"
-              value=""
-              onChange={(e) => {
-                const x = menu.data?.items.find((i) => i.id === e.target.value);
-                if (x)
-                  change([...items, { id: x.id, name: x.name, quantity: 1 }]);
-              }}
-            >
-              <option value="">Добавить блюдо</option>
-              {menu.data?.items.map((x) => (
-                <option
-                  key={x.id}
-                  value={x.id}
-                  disabled={!x.is_active || items.some((i) => i.id === x.id)}
-                >
-                  {x.name} · {money(x.price)}
-                </option>
-              ))}
-            </Choice>
+            {query ? (
+              menu.data?.items.length ? (
+                <ul className="dish-results" aria-label="Результаты поиска">
+                  {menu.data.items.map((dish) => {
+                    const added = items.some((item) => item.id === dish.id);
+                    return (
+                      <li key={dish.id}>
+                        <button
+                          type="button"
+                          disabled={added || !dish.is_active}
+                          onClick={() => addDish(dish)}
+                        >
+                          <span>{dish.name}</span>
+                          <span>
+                            {added
+                              ? "В заказе"
+                              : dish.is_active
+                                ? money(dish.price)
+                                : "Нет в наличии"}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : menu.data ? (
+                <p role="status">Блюда не найдены</p>
+              ) : null
+            ) : (
+              <Choice
+                aria-label="Добавить блюдо"
+                value=""
+                onChange={(e) => {
+                  const dish = menu.data?.items.find(
+                    (item) => item.id === e.target.value,
+                  );
+                  if (dish) addDish(dish);
+                }}
+              >
+                <option value="">Добавить блюдо</option>
+                {menu.data?.items.map((dish) => (
+                  <option
+                    key={dish.id}
+                    value={dish.id}
+                    disabled={
+                      !dish.is_active ||
+                      items.some((item) => item.id === dish.id)
+                    }
+                  >
+                    {dish.name} · {money(dish.price)}
+                  </option>
+                ))}
+              </Choice>
+            )}
             <Pager
               change={page}
               offset={offset}

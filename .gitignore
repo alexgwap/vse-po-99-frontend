@@ -1,0 +1,12 @@
+node_modules
+.next
+.idea
+.env*
+*.tsbuildinfo
+next-env.d.ts
+
+.cloudflare/
+dist/
+.vinext/
+.wrangler/
+.dev.vars*

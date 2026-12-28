@@ -123,6 +123,10 @@ fieldset:disabled button {
   outline: 3px solid #1661c7;
   outline-offset: 2px;
 }
+:is(input, select, textarea, .choice-trigger):focus-visible {
+  outline-width: 2px;
+  outline-offset: -2px;
+}
 .primary {
   background: var(--btn);
   color: white;
@@ -733,7 +737,8 @@ img {
   width: 120px;
 }
 .search:focus-within {
-  box-shadow: 0 0 0 2px #1661c7;
+  outline: 2px solid #1661c7;
+  outline-offset: -2px;
 }
 .search input:focus-visible {
   outline: none;
@@ -1148,9 +1153,7 @@ button.choice-trigger:hover:not(:disabled) {
   padding: 11px 15px;
   border-radius: 13px;
   scroll-margin-block: 96px;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+  transition: border-color 0.15s;
 }
 button.choice-trigger:hover:not(:disabled) {
   border-color: #878990;
@@ -1165,8 +1168,6 @@ button.choice-trigger:focus-visible {
   background: white;
   color: var(--ink);
   border-color: var(--ink);
-  outline: none;
-  box-shadow: 0 0 0 3px #2021231a;
 }
 .choice-trigger[aria-expanded="true"] svg {
   transform: rotate(180deg);

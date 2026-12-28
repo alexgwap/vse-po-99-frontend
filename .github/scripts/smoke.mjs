@@ -6,9 +6,12 @@ const origin = process.env.SITE_ORIGIN || "https://sushi.fastmake.dev";
 const assets = ".cloudflare/output/v1/workers/default/assets";
 const media = await readdir(assets + "/_next/static/media");
 const images = media.filter((name) =>
-  /^(?:logo\.[a-f0-9]+\.png|[0-4]\.[a-f0-9]+\.jpg)$/.test(name),
+  /^(?:(?:logo|icon|apple-icon)\.[a-f0-9]+\.png|[0-4]\.[a-f0-9]+\.jpg)$/.test(name),
 );
-assert.equal(images.length, 6, "Expected one hashed logo and five hashed banners");
+assert.equal(images.length, 8, "Expected a hashed logo, two icons and five banners");
+const icons = images.filter((name) => /^(?:apple-)?icon\./.test(name));
+const font = media.find((name) => /^manrope-cyrillic-wght-normal\..+\.woff2$/.test(name));
+assert.ok(font, "Expected a hashed storefront font");
 
 async function get(path, mime) {
   const response = await fetch(new URL(path, origin), {
@@ -38,12 +41,14 @@ async function smoke() {
   const scripts = html.match(/\/_next\/static\/chunks\/[\w.-]+\.js/g) || [];
   const styles = html.match(/\/_next\/static\/css\/[\w.-]+\.css/g) || [];
   assert.ok(scripts.length && styles.length, "HTML must reference the built JS and CSS");
+  for (const icon of icons) assert.ok(html.includes("/_next/static/media/" + icon), icon);
   const api = await get("/api/v1/home", /^application\/json\b/);
   assert.match(api.headers.get("cache-control") || "", /\bno-store\b/i);
   assert.equal(typeof (await api.json()).conditions, "object");
   await Promise.all([
     checkAsset(scripts[0], /javascript\b/),
     checkAsset(styles[0], /^text\/css\b/),
+    checkAsset("/_next/static/media/" + font, /^font\/woff2\b/),
     ...images.map((name) =>
       checkAsset(
         "/_next/static/media/" + name,

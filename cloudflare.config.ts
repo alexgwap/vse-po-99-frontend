@@ -16,7 +16,14 @@ export default defineConfig({
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/promos/*", "!/logo.png"],
+      runWorkerFirst: [
+        "/*",
+        "!/_next/static/*",
+        "!/promos/*",
+        "!/logo.png",
+        "!/icon.png",
+        "!/apple-icon.png",
+      ],
     },
     env: {
       ASSETS: bindings.assets(),
